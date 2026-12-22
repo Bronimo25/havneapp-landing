@@ -79,13 +79,46 @@
         cancelled: 'Die Zahlung wurde abgebrochen.',
         failed: 'Die Zahlung konnte nicht abgeschlossen werden.',
       },
+      sv: {
+        heading: 'Välj betalningssätt',
+        loadFailed: 'Betalningsalternativen kunde inte hämtas. Försök igen.',
+        processing: 'Bekräftar betalningen …',
+        cancelled: 'Betalningen avbröts.',
+        failed: 'Betalningen kunde inte genomföras.',
+      },
+      no: {
+        heading: 'Velg betalingsmåte',
+        loadFailed: 'Kunne ikke hente betalingsmåtene. Prøv igjen.',
+        processing: 'Bekrefter betalingen …',
+        cancelled: 'Betalingen ble avbrutt.',
+        failed: 'Betalingen kunne ikke gjennomføres.',
+      },
+      nl: {
+        heading: 'Kies een betaalmethode',
+        loadFailed: 'De betaalopties konden niet worden geladen. Probeer het opnieuw.',
+        processing: 'Betaling bevestigen …',
+        cancelled: 'De betaling is geannuleerd.',
+        failed: 'De betaling kon niet worden voltooid.',
+      },
     };
+
+    // Kun vores egen side må være returadresse. Ellers kunne et falsk link køre
+    // kode her (javascript:) eller sende gæsten til en efterligning.
+    function safeReturnUrl(value) {
+      try {
+        const url = new URL(value);
+        return url.origin === window.location.origin ? url : null;
+      } catch {
+        return null;
+      }
+    }
 
     const params = new URLSearchParams(window.location.search);
     const orderGroupId = params.get('orderGroupId');
     const harborId = params.get('harborId');
-    const returnUrl = params.get('returnUrl');
-    const locale = STRINGS[params.get('locale')] ? params.get('locale') : 'da';
+    const returnUrl = safeReturnUrl(params.get('returnUrl'));
+    const locale = Object.hasOwn(STRINGS, params.get('locale')) ? params.get('locale') : 'da';
+    document.documentElement.lang = locale;
     const t = STRINGS[locale];
 
     const SUPABASE_URL = 'https://aztvblebdwlufpgalwgp.supabase.co';
@@ -115,10 +148,8 @@
       // stedet for bare at logge det (ingen har mulighed for at læse en
       // console.log her).
       if (returnUrl) {
-        const url = new URL(returnUrl);
-        url.searchParams.set('checkout', payload.status);
-        if (payload.message) url.searchParams.set('msg', payload.message);
-        window.location.href = url.toString();
+        returnUrl.searchParams.set('checkout', payload.status);
+        window.location.href = returnUrl.toString();
         return;
       }
       console.log('FlutterBridge:', message);
@@ -177,7 +208,7 @@
           `${SUPABASE_URL}/functions/v1/paypal-client-config?harborId=${encodeURIComponent(harborId)}`,
           { headers: { apikey: ANON_KEY } },
         ).then((r) => r.json());
-        if (config.error) throw new Error(config.error);
+        if (config.error || !config.clientId) throw new Error(config.error);
         paypalClientId = config.clientId;
         paypalEnv = config.env;
 
